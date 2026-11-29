@@ -21,7 +21,9 @@ public struct ClaudeProvider: Sendable {
             }
         }
         guard let reading = Self.parse(data) else { throw .unexpectedResponse }
-        return Self.reading(reading, plan: plan)
+        // Anthropic's own record of the plan wins over the one Claude Code stored at sign-in.
+        let current = await ClaudePlanCache.shared.plan(for: account.id, token: token)
+        return Self.reading(reading, plan: current ?? plan)
     }
 
     /// Labels a reading with the plan. Ultra has no five-hour limit for verified accounts,
