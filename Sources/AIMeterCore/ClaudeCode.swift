@@ -23,12 +23,9 @@ struct ClaudeCodeLogin: Sendable, Equatable {
     /// `rateLimitTier`, such as `default_claude_max_20x`.
     var rateLimitTier: String?
 
-    /// The plan's name as Anthropic sells it now. Max 20x was renamed Ultra in late
-    /// October 2026 and Max 5x became plain Max, but Claude Code still stores `max` for
-    /// both. The rate-limit tier tells them apart.
+    /// The plan's name as Anthropic sells it now. See `ClaudePlan`.
     var planName: String? {
-        if plan == "ultra" || rateLimitTier?.contains("max_20x") == true { return "Ultra" }
-        return plan?.capitalized
+        ClaudePlan.name(subscriptionType: plan, rateLimitTier: rateLimitTier)
     }
 
     /// A token that expires within a minute counts as expired, so a fetch can't race the expiry.
