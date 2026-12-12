@@ -148,3 +148,9 @@ The script publishes a GitHub Release with two files: the zipped app and `appcas
 ## License
 
 MIT. See `LICENSE`.
+
+## Working in this repo
+
+- `swift build` and `swift test` build and test everything. Run the app only from `scripts/bundle.sh`'s bundle, never `swift run`.
+- `scripts/render-panel.sh` draws the panel with stand-in accounts to `build/renders/`, without opening a window. Add a state to `scripts/render-panel/main.swift` when a change needs a screenshot of it.
+- The app's `swift build` products are in `swift build --show-bin-path`. `AIMeterCore.o` there is the whole core library as one object file, which the render script links against.

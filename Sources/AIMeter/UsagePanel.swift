@@ -63,8 +63,25 @@ private struct AccountSection: View {
 
     @AppStorage(Preferences.showLogos) private var showLogos = true
     @Environment(\.openURL) private var openURL
+    @State private var terminalFailed = false
 
     private var account: Account { state.account }
+
+    /// The account signs in with the Codex CLI's login, which `codex login` in Terminal renews.
+    private var signsInWithCodexCLI: Bool {
+        account.kind == .codex && account.credential == .cli
+    }
+
+    /// The error is one that signing in again fixes, and the ⋯ menu offers it.
+    private func signInAgainHere(_ error: ProviderError) -> Bool {
+        signsInWithCodexCLI && (error == .sessionExpired || error == .notSignedIn)
+    }
+
+    private func signInToCodex() {
+        store.waitForCodexLogin(account)
+        terminalFailed = !CodexTerminal.signIn(account)
+        if terminalFailed { store.stopWaitingForCodexLogin() }
+    }
 
     var body: some View {
         let condition = store.condition(of: state)
@@ -74,9 +91,25 @@ private struct AccountSection: View {
             if let issue = state.error?.claudeCodeIssue {
                 // Claude Code problems get their own explanation and buttons.
                 ClaudeCodeFix(store: store, account: account, issue: issue)
+            } else if store.waitingForCodexLogin == account.id {
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.small)
+                    Text("Waiting for the sign-in…")
+                    Spacer()
+                    Button("Cancel") { store.stopWaitingForCodexLogin() }
+                        .controlSize(.small)
+                }
             } else if let error = state.error, error.needsAttention {
-                Text("\(error.message). Check Settings → Accounts.")
+                Text(signInAgainHere(error)
+                    ? "\(error.message). Sign in again from the ⋯ menu."
+                    : "\(error.message). Check Settings → Accounts.")
                     .foregroundStyle(.secondary)
+            }
+
+            if terminalFailed {
+                Text("Couldn't open Terminal. Run `codex login` in a terminal yourself.")
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             if let spend = state.spend {
@@ -111,6 +144,11 @@ private struct AccountSection: View {
             }
             Spacer()
             Menu {
+                if signsInWithCodexCLI {
+                    Button("Sign In Again…") { signInToCodex() }
+                        .disabled(store.waitingForCodexLogin == account.id)
+                    Divider()
+                }
                 Button("View Usage on the Web") { openURL(account.kind.usagePage) }
             } label: {
                 Image(systemName: "ellipsis")
