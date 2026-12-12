@@ -226,7 +226,9 @@ struct UsageStoreTests {
         #expect(await reads.value == 0)
 
         try writeLogin("new")
-        for _ in 0..<40 where store.waitingForCodexLogin != nil {
+        // The watch stops waiting, then reads the account.
+        for _ in 0..<50 {
+            if store.waitingForCodexLogin == nil, await reads.value > 0 { break }
             try await Task.sleep(for: .milliseconds(100))
         }
         #expect(store.waitingForCodexLogin == nil)
