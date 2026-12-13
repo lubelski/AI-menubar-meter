@@ -20,30 +20,49 @@ public struct ClaudeCodeLocalProvider: Sendable {
         _ account: Account, folder: URL = Self.defaultLogFolder, now: Date = .now, calendar: Calendar = .current
     ) async throws(ProviderError) -> Reading {
         guard FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) else { throw .noLogs }
-        let month = calendar.dateInterval(of: .month, for: now)!
-        let responses = await ClaudeCodeLog.shared.responses(in: folder, since: month.start)
+        let responses = await ClaudeCodeLog.shared.responses(
+            in: folder, since: Self.earliestDay(now: now, calendar: calendar))
         return Reading(spend: Self.spend(from: responses, now: now, calendar: calendar))
     }
 
-    /// Today and this month are the Mac's own calendar day and month.
+    /// How many days the daily history covers, today included. Claude Code deletes its
+    /// logs after 30 days by default, so older days would read as nothing spent.
+    public static let historyDays = 30
+
+    /// The start of the earliest day the reading needs: this month's first, or the history's first.
+    static func earliestDay(now: Date, calendar: Calendar) -> Date {
+        let month = calendar.dateInterval(of: .month, for: now)!
+        let today = calendar.startOfDay(for: now)
+        let historyStart = calendar.date(byAdding: .day, value: -(historyDays - 1), to: today)!
+        return min(month.start, historyStart)
+    }
+
+    /// Today, this month and each day of the history are the Mac's own calendar days.
     static func spend(from responses: [ClaudeCodeLog.Response], now: Date, calendar: Calendar) -> Spend {
         let day = calendar.dateInterval(of: .day, for: now)!
         let month = calendar.dateInterval(of: .month, for: now)!
+        let days = (0..<historyDays).reversed().map {
+            calendar.date(byAdding: .day, value: -$0, to: day.start)!
+        }
+        var byDay: [Date: Double] = [:]
         var today = 0.0, monthToDate = 0.0
         var unpriced: Set<String> = []
         // A resumed session and a subagent's file can repeat a response that another file has.
         var seen: Set<String> = []
-        for response in responses where response.time >= month.start && response.time <= now {
+        for response in responses where response.time >= min(month.start, days[0]) && response.time <= now {
             guard seen.insert(response.id).inserted else { continue }
             guard let dollars = response.dollars else {
-                unpriced.insert(response.model)
+                // Only models used this month are named, as before the history widened the scan.
+                if response.time >= month.start { unpriced.insert(response.model) }
                 continue
             }
-            monthToDate += dollars
+            if response.time >= month.start { monthToDate += dollars }
             if response.time >= day.start { today += dollars }
+            byDay[calendar.startOfDay(for: response.time), default: 0] += dollars
         }
         return Spend(today: today, monthToDate: monthToDate, resetsAt: day.end,
-                     isUTCDay: false, unpricedModels: unpriced.sorted())
+                     isUTCDay: false, unpricedModels: unpriced.sorted(),
+                     daily: days.map { DailySpend(day: $0, dollars: byDay[$0] ?? 0) })
     }
 }
 

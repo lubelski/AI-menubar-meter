@@ -79,15 +79,34 @@ public struct Spend: Sendable, Equatable {
     public var isUTCDay: Bool
     /// Models that were used but have no known price. Their tokens are not in the amounts.
     public var unpricedModels: [String]
+    /// The amount for each recent day, oldest first and today last, with no days missing.
+    /// Empty when the account has no history to show.
+    public var daily: [DailySpend]
 
     public init(
-        today: Double, monthToDate: Double, resetsAt: Date, isUTCDay: Bool, unpricedModels: [String] = []
+        today: Double, monthToDate: Double, resetsAt: Date, isUTCDay: Bool, unpricedModels: [String] = [],
+        daily: [DailySpend] = []
     ) {
         self.today = today
         self.monthToDate = monthToDate
         self.resetsAt = resetsAt
         self.isUTCDay = isUTCDay
         self.unpricedModels = unpricedModels
+        self.daily = daily
+    }
+}
+
+/// What was spent on one calendar day.
+public struct DailySpend: Sendable, Equatable, Identifiable {
+    /// The start of the day.
+    public var day: Date
+    public var dollars: Double
+
+    public var id: Date { day }
+
+    public init(day: Date, dollars: Double) {
+        self.day = day
+        self.dollars = dollars
     }
 }
 

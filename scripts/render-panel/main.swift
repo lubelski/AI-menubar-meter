@@ -42,9 +42,28 @@ func makeStore(_ results: [Result<Reading, ProviderError>]) async -> (UsageStore
     return (store, account)
 }
 
+/// A month of stand-in Claude Code spend: quiet weekends, busier weekdays, today partway through.
+let history: Spend = {
+    let calendar = Calendar.current
+    let today = calendar.startOfDay(for: .now)
+    let amounts: [Double] = [12, 48, 61, 3, 0, 55, 72, 90, 41, 66, 8, 0, 37, 81, 104, 59, 77, 5, 2,
+                             64, 70, 133, 88, 52, 0, 11, 96, 118, 74, 8.91]
+    let daily = amounts.enumerated().map { index, dollars in
+        DailySpend(day: calendar.date(byAdding: .day, value: index - (amounts.count - 1), to: today)!, dollars: dollars)
+    }
+    let monthStart = calendar.dateInterval(of: .month, for: .now)!.start
+    return Spend(today: 8.91, monthToDate: daily.filter { $0.day >= monthStart }.map(\.dollars).reduce(0, +),
+                 resetsAt: calendar.date(byAdding: .day, value: 1, to: today)!, isUTCDay: false, daily: daily)
+}()
+
 @MainActor
 func render(_ store: UsageStore, to path: String) async {
-    let view = UsagePanel(store: store, updater: AppUpdater())
+    await render(UsagePanel(store: store, updater: AppUpdater()), to: path)
+}
+
+@MainActor
+func render(_ content: some View, to path: String) async {
+    let view = content
         .background(Color(nsColor: .windowBackgroundColor))
         .environment(\.colorScheme, .dark)
     let host = NSHostingView(rootView: view)
@@ -80,5 +99,8 @@ struct RenderPanel {
         let (waiting, account) = await makeStore([.success(codexReading), .failure(.sessionExpired)])
         waiting.waitForCodexLogin(account, timeout: .seconds(600))
         await render(waiting, to: "\(folder)/codex-waiting-for-sign-in.png")
+
+        await render(SpendHistoryChart(account: Account(kind: .claudeCodeLocal, name: "Claude Code (local)"), spend: history),
+                     to: "\(folder)/claude-code-daily-history.png")
     }
 }
