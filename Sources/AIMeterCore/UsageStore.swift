@@ -15,6 +15,8 @@ public final class UsageStore {
     public private(set) var isRefreshing = false
     /// True while the user signs in to Claude Code in Terminal and AI Meter watches for the new login.
     public private(set) var isWaitingForClaudeCode = false
+    /// The OpenAI account whose Codex CLI sign-in in Terminal AI Meter is watching for, if any.
+    public private(set) var waitingForCodexLogin: Account.ID?
     /// The account whose browser sign-in is running, if any. One runs at a time.
     public private(set) var signingIn: Account.ID?
     /// Why the last browser sign-in failed, by account.
@@ -28,6 +30,7 @@ public final class UsageStore {
     @ObservationIgnored private var pendingRefresh = false
     @ObservationIgnored private var claudeCodeWatch: Task<Void, Never>?
     @ObservationIgnored private var signInTask: Task<Void, Never>?
+    @ObservationIgnored private var codexWatch: Task<Void, Never>?
 
     /// - Parameter fetch: Reads one account. Tests pass a stub. The default uses the real providers.
     public init(
@@ -294,5 +297,35 @@ public final class UsageStore {
         claudeCodeWatch?.cancel()
         claudeCodeWatch = nil
         isWaitingForClaudeCode = false
+    }
+
+    // MARK: Codex CLI sign-in
+
+    /// Watches the account's Codex `auth.json` while the user runs `codex login` in Terminal.
+    /// Refreshes as soon as a different login appears, or when `timeout` runs out.
+    /// Call it before opening Terminal: it records the current token before it returns.
+    public func waitForCodexLogin(_ account: Account, timeout: Duration = .seconds(300)) {
+        codexWatch?.cancel()
+        waitingForCodexLogin = account.id
+        let home = account.resolvedCodexHome
+        let original = Credentials.codexCLILogin(home: home)?.accessToken
+        codexWatch = Task { [weak self] in
+            let deadline = ContinuousClock.now + timeout
+            while ContinuousClock.now < deadline {
+                try? await Task.sleep(for: .seconds(2))
+                if Task.isCancelled { return }
+                if let login = Credentials.codexCLILogin(home: home), login.accessToken != original { break }
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.waitingForCodexLogin = nil
+            self.codexWatch = nil
+            await self.refresh()
+        }
+    }
+
+    public func stopWaitingForCodexLogin() {
+        codexWatch?.cancel()
+        codexWatch = nil
+        waitingForCodexLogin = nil
     }
 }

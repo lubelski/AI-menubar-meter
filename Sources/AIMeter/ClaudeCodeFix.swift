@@ -83,21 +83,44 @@ struct ClaudeCodeFix: View {
 enum ClaudeTerminal {
     static func run(_ arguments: [String]) async -> Bool {
         let claude = await ClaudeCodeCLI.shared.path() ?? "claude"
-        let command = ([claude] + arguments).map(shellQuoted).joined(separator: " ")
+        return TerminalCommand.run(
+            [claude] + arguments, shown: "claude \(arguments.joined(separator: " "))", name: "claude")
+    }
+}
+
+/// Opens Terminal and runs the Codex CLI's sign-in there, for the account's Codex folder.
+enum CodexTerminal {
+    static func signIn(_ account: Account) -> Bool {
+        // `codex` comes from the login shell's PATH. Set CODEX_HOME only for a folder the user chose.
+        var environment: [String: String] = [:]
+        environment["CODEX_HOME"] = account.codexHome
+        return TerminalCommand.run(["codex", "login"], environment: environment, shown: "codex login", name: "codex")
+    }
+}
+
+/// Runs a command in a new Terminal window, in a login shell, so the user can see and answer its prompts.
+enum TerminalCommand {
+    /// - Parameters:
+    ///   - shown: The command as the window's first line describes it.
+    ///   - name: Goes in the temporary script's file name.
+    /// - Returns: Whether Terminal was asked to open the script.
+    static func run(_ command: [String], environment: [String: String] = [:], shown: String, name: String) -> Bool {
+        let assignments = environment.sorted { $0.key < $1.key }.map { "\($0.key)=\(shellQuoted($0.value)) " }.joined()
+        let line = assignments + command.map(shellQuoted).joined(separator: " ")
         let script = """
         #!/bin/zsh -l
         rm -f -- "$0"
         clear
-        echo "AI Meter is running: claude \(arguments.joined(separator: " "))"
+        echo "AI Meter is running: \(shown)"
         echo
-        \(command)
+        \(line)
         echo
         echo "Done. You can close this window. AI Meter picks up the new login on its own."
 
         """
         // Terminal opens .command files and runs them, without an Automation permission prompt.
         let url = FileManager.default.temporaryDirectory
-            .appending(path: "AIMeter-claude-\(UUID().uuidString.prefix(8)).command")
+            .appending(path: "AIMeter-\(name)-\(UUID().uuidString.prefix(8)).command")
         do {
             try script.write(to: url, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)

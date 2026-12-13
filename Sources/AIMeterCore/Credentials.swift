@@ -50,19 +50,23 @@ enum Credentials {
             guard let token = secrets.read(account.secretKey) else { throw .notSignedIn }
             return (token, account.chatGPTAccountID)
         case .cli:
-            let file = URL(fileURLWithPath: account.resolvedCodexHome).appending(path: "auth.json")
-            guard let data = try? Data(contentsOf: file) else { throw .notSignedIn }
-            struct Payload: Decodable {
-                struct Tokens: Decodable {
-                    var access_token: String
-                    var account_id: String?
-                }
-                var tokens: Tokens?
-            }
-            guard let tokens = try? JSONDecoder().decode(Payload.self, from: data).tokens else {
-                throw .notSignedIn
-            }
-            return (tokens.access_token, tokens.account_id)
+            guard let login = codexCLILogin(home: account.resolvedCodexHome) else { throw .notSignedIn }
+            return login
         }
+    }
+
+    /// The tokens in the Codex CLI's `auth.json` in `home`, or `nil` when it has none.
+    static func codexCLILogin(home: String) -> (accessToken: String, accountID: String?)? {
+        let file = URL(fileURLWithPath: home).appending(path: "auth.json")
+        guard let data = try? Data(contentsOf: file) else { return nil }
+        struct Payload: Decodable {
+            struct Tokens: Decodable {
+                var access_token: String
+                var account_id: String?
+            }
+            var tokens: Tokens?
+        }
+        guard let tokens = try? JSONDecoder().decode(Payload.self, from: data).tokens else { return nil }
+        return (tokens.access_token, tokens.account_id)
     }
 }

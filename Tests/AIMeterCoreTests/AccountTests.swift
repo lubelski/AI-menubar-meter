@@ -202,6 +202,47 @@ struct UsageStoreTests {
         return UsageStore(repository: repository, fetch: fetch)
     }
 
+    @Test func readsTheAccountAgainWhenANewCodexLoginAppears() async throws {
+        let home = FileManager.default.temporaryDirectory.appending(path: "codex-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        func writeLogin(_ token: String) throws {
+            try Data(#"{"tokens":{"access_token":"\#(token)"}}"#.utf8).write(to: home.appending(path: "auth.json"))
+        }
+        try writeLogin("old")
+
+        let account = Account(kind: .codex, name: "OpenAI", codexHome: home.path(percentEncoded: false))
+        let reads = Counter()
+        let store = store([account]) { _ in
+            await reads.increment()
+            return .success(reading(0.2))
+        }
+
+        store.waitForCodexLogin(account, timeout: .seconds(10))
+        #expect(store.waitingForCodexLogin == account.id)
+        try await Task.sleep(for: .seconds(3))
+        // The same login is still there, so AI Meter keeps waiting.
+        #expect(store.waitingForCodexLogin == account.id)
+        #expect(await reads.value == 0)
+
+        try writeLogin("new")
+        // The watch stops waiting, then reads the account.
+        for _ in 0..<50 {
+            if store.waitingForCodexLogin == nil, await reads.value > 0 { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(store.waitingForCodexLogin == nil)
+        #expect(await reads.value == 1)
+    }
+
+    @Test func cancellingTheCodexWatchStopsWaiting() {
+        let account = Account(kind: .codex, name: "OpenAI", codexHome: "/nonexistent")
+        let store = store([account]) { _ in .success(reading(0.2)) }
+        store.waitForCodexLogin(account)
+        store.stopWaitingForCodexLogin()
+        #expect(store.waitingForCodexLogin == nil)
+    }
+
     @Test func readsEveryAccountOfTheSameKind() async {
         let accounts = [Account(kind: .codex, name: "A"), Account(kind: .codex, name: "B"), Account(kind: .codex, name: "C")]
         let used = [accounts[0].id: 0.1, accounts[1].id: 0.5, accounts[2].id: 0.9]
@@ -291,4 +332,9 @@ private final class Flag: @unchecked Sendable {
 
     var isSet: Bool { lock.withLock { value } }
     func set() { lock.withLock { value = true } }
+}
+
+private actor Counter {
+    private(set) var value = 0
+    func increment() { value += 1 }
 }
