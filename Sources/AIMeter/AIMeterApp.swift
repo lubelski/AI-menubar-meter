@@ -30,6 +30,11 @@ struct AIMeterApp: App {
         }
         .menuBarExtraStyle(.window)
 
+        WindowGroup("Claude Code Daily Spend", id: SpendHistoryView.windowID, for: Account.ID.self) { $accountID in
+            SpendHistoryView(store: store, accountID: accountID)
+        }
+        .windowResizability(.contentSize)
+
         Settings {
             SettingsView(store: store, updater: updater)
         }

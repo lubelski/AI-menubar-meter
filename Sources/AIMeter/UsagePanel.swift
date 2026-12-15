@@ -63,6 +63,8 @@ private struct AccountSection: View {
 
     @AppStorage(Preferences.showLogos) private var showLogos = true
     @Environment(\.openURL) private var openURL
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismiss) private var dismiss
     @State private var terminalFailed = false
 
     private var account: Account { state.account }
@@ -147,6 +149,15 @@ private struct AccountSection: View {
                 if signsInWithCodexCLI {
                     Button("Sign In Again…") { signInToCodex() }
                         .disabled(store.waitingForCodexLogin == account.id)
+                    Divider()
+                }
+                if account.kind == .claudeCodeLocal {
+                    Button("Daily History…") {
+                        dismiss()
+                        // A menu bar app isn't frontmost, so bring it forward or the window opens behind.
+                        NSApp.activate()
+                        openWindow(id: SpendHistoryView.windowID, value: account.id)
+                    }
                     Divider()
                 }
                 Button("View Usage on the Web") { openURL(account.kind.usagePage) }

@@ -462,6 +462,27 @@ struct ClaudeCodeLocalTests {
         #expect(spend.isUTCDay == false)
         #expect(spend.unpricedModels == ["claude-next-9"])
         #expect(spend.resetsAt == (try! Date("2026-11-06T08:00:00Z", strategy: .iso8601)))
+
+        // The history has every day, today last, with October 31 inside it but outside the month.
+        #expect(spend.daily.count == ClaudeCodeLocalProvider.historyDays)
+        #expect(spend.daily.last?.day == calendar.startOfDay(for: now))
+        #expect(spend.daily.suffix(2).map(\.dollars) == [5, 3])
+        let october31 = calendar.date(from: DateComponents(year: 2026, month: 10, day: 31))!
+        #expect(spend.daily.first { $0.day == october31 }?.dollars == 100)
+        #expect(spend.daily.map(\.dollars).reduce(0, +) == 108)
+    }
+
+    @Test func theScanReachesBackForTheWholeHistory() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/Los_Angeles")!
+        // Early in the month the history reaches further back than the month's start.
+        let early = try! Date("2026-11-05T20:00:00Z", strategy: .iso8601)
+        #expect(ClaudeCodeLocalProvider.earliestDay(now: early, calendar: calendar)
+                == calendar.date(from: DateComponents(year: 2026, month: 10, day: 7)))
+        // Late in a 31-day month the month's start is earlier.
+        let late = try! Date("2026-12-31T20:00:00Z", strategy: .iso8601)
+        #expect(ClaudeCodeLocalProvider.earliestDay(now: late, calendar: calendar)
+                == calendar.date(from: DateComponents(year: 2026, month: 12, day: 1)))
     }
 }
 
@@ -472,7 +493,16 @@ struct DiscountTests {
         state.reading = Reading(spend: Spend(today: 100, monthToDate: 1000, resetsAt: .now, isUTCDay: true))
         #expect(state.spend?.today == 85)
         #expect(state.spend?.monthToDate == 850)
+        #expect(state.spend?.daily == [])
         #expect(state.account.spendLevel(state.spend!.today) == .normal)
+    }
+
+    @Test func theDiscountComesOffEachDayOfTheHistory() {
+        var state = AccountState(account: Account(kind: .claudeCodeLocal, discountPercent: 50))
+        let day = Date(timeIntervalSince1970: 0)
+        state.reading = Reading(spend: Spend(today: 10, monthToDate: 30, resetsAt: .now, isUTCDay: false,
+                                             daily: [DailySpend(day: day, dollars: 20), DailySpend(day: day + 86400, dollars: 10)]))
+        #expect(state.spend?.daily.map(\.dollars) == [10, 5])
     }
 
     @Test func aDiscountOutsideZeroToOneHundredIsClamped() {

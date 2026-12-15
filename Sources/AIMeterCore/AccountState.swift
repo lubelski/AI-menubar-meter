@@ -70,6 +70,7 @@ public struct AccountState: Sendable, Equatable, Identifiable {
         guard var spend = reading?.spend else { return nil }
         spend.today = account.discounted(spend.today)
         spend.monthToDate = account.discounted(spend.monthToDate)
+        spend.daily = spend.daily.map { DailySpend(day: $0.day, dollars: account.discounted($0.dollars)) }
         return spend
     }
 
