@@ -7,6 +7,7 @@ An account that bills by use has no allowance, so it shows what you spent today 
 |--------|--------|
 | Claude | Tanks: 5-hour session · weekly · API credit, when the plan includes one |
 | OpenAI (Codex) | Tanks: 5-hour session · weekly |
+| Gemini | Tanks: 5-hour session · weekly (via Antigravity CLI) |
 | Anthropic API | A spend chip: your organization's spend today, such as `$42` or `$1.2K`, as Anthropic reports it |
 | Claude Code (local) | A spend chip: what Claude Code used on this Mac today, estimated from its logs |
 | OpenRouter | A tank: the credit balance, or one API key's spend against its limit (daily, weekly, monthly or total). A key without a limit shows a spend chip. |
@@ -82,6 +83,7 @@ Each account has a name, a switch that hides it from the menu bar and the panel,
 |---|---|---|
 | Claude | Claude Code's login (Keychain `Claude Code-credentials`, read via `/usr/bin/security` so there's no prompt) | Pasted OAuth access token |
 | OpenAI | Codex CLI's `auth.json` (the folder is set per account and defaults to `$CODEX_HOME` or `~/.codex`) | Pasted ChatGPT access token + optional account ID |
+| Gemini | Antigravity CLI (`agy usage --json`) | |
 | Anthropic API | Anthropic Admin API key: today's and the month's spend from `/v1/organizations/cost_report` | |
 | Claude Code (local) | Nothing to sign in to. It reads Claude Code's logs on this Mac. | |
 | OpenRouter | OpenRouter Management API key: the balance from `/api/v1/credits`, or a key chosen by name from `/api/v1/keys`. Both routes reject regular API keys. | |

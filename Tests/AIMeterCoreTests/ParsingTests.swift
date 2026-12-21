@@ -79,6 +79,126 @@ struct CodexParsingTests {
     }
 }
 
+@Suite("Gemini usage parsing")
+struct GeminiParsingTests {
+    private let json = Data("""
+    {
+      "status": "SUCCESS",
+      "command": {
+        "name": "usage",
+        "data": {
+          "groups": [
+            {
+              "name": "Gemini Models",
+              "buckets": [
+                {
+                  "id": "gemini-weekly",
+                  "window": "weekly",
+                  "remaining_fraction": 0.72,
+                  "reset_time": "2026-12-28T16:51:07Z"
+                },
+                {
+                  "id": "gemini-5h",
+                  "window": "5h",
+                  "remaining_fraction": 0.35,
+                  "reset_time": "2026-12-21T21:51:07Z"
+                }
+              ]
+            },
+            {
+              "name": "Claude and GPT models",
+              "buckets": [
+                { "id": "3p-weekly", "window": "weekly", "remaining_fraction": 0.1 },
+                { "id": "3p-5h", "window": "5h", "remaining_fraction": 0.2 }
+              ]
+            }
+          ]
+        }
+      }
+    }
+    """.utf8)
+
+    @Test func parsesGeminiSessionAndWeeklyAndIgnoresThirdPartyGroup() throws {
+        let reading = try #require(GeminiProvider.parse(json))
+        #expect(reading.tanks.map(\.kind) == [.session, .weekly])
+        #expect(abs((reading.tank(.session)?.used ?? 0) - 0.65) < 0.0001)
+        #expect(abs((reading.tank(.weekly)?.used ?? 0) - 0.28) < 0.0001)
+        #expect(reading.tank(.session)?.duration == 18_000)
+        #expect(reading.tank(.weekly)?.duration == 604_800)
+        #expect(reading.tank(.session)?.resetsAt == Date(timeIntervalSince1970: 1_797_889_867))
+        #expect(reading.tank(.weekly)?.resetsAt == Date(timeIntervalSince1970: 1_798_476_667))
+    }
+
+    @Test func ignoresEpochPlaceholderResetTime() throws {
+        let payload = Data("""
+        {
+          "status": "SUCCESS",
+          "command": {
+            "name": "usage",
+            "data": {
+              "groups": [
+                {
+                  "name": "Gemini Models",
+                  "buckets": [
+                    { "id": "gemini-5h", "window": "5h", "remaining_fraction": 1, "reset_time": "1970-01-01T00:00:00Z" },
+                    { "id": "gemini-weekly", "window": "weekly", "remaining_fraction": 1 }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+        """.utf8)
+        let reading = try #require(GeminiProvider.parse(payload))
+        #expect(reading.tank(.session)?.remaining == 1)
+        #expect(reading.tank(.session)?.resetsAt == nil)
+        #expect(reading.tank(.weekly)?.resetsAt == nil)
+    }
+
+    @Test func parsesWeeklyOnlyPlan() throws {
+        let payload = Data("""
+        {
+          "status": "SUCCESS",
+          "command": {
+            "name": "usage",
+            "data": {
+              "groups": [
+                {
+                  "name": "Gemini Models",
+                  "buckets": [
+                    { "id": "gemini-weekly", "window": "weekly", "remaining_fraction": 0.4, "reset_time": "2026-12-28T16:51:07Z" }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+        """.utf8)
+        let reading = try #require(GeminiProvider.parse(payload))
+        #expect(reading.tanks.map(\.kind) == [.weekly])
+        #expect(reading.absentTanks == [.session])
+        #expect(abs((reading.tank(.weekly)?.used ?? 0) - 0.6) < 0.0001)
+    }
+
+    @Test func rejectsNonSuccessStatus() {
+        let payload = Data(#"{"status":"ERROR","command":{"data":{"groups":[]}}}"#.utf8)
+        #expect(GeminiProvider.parse(payload) == nil)
+    }
+
+    @Test func classifiesCLIErrors() {
+        let signedOut = Data("Error: Please sign in to view account usage.\n".utf8)
+        #expect(GeminiProvider.classifyError(stdout: Data(), stderr: signedOut, timedOut: false) == .notSignedIn)
+
+        let expired = Data("Error: credentials expired\n".utf8)
+        #expect(GeminiProvider.classifyError(stdout: Data(), stderr: expired, timedOut: false) == .sessionExpired)
+
+        let apiKey = Data("Usage is not available with a Gemini API key.\n".utf8)
+        #expect(GeminiProvider.classifyError(stdout: Data(), stderr: apiKey, timedOut: false) == .network("Unavailable with an API key"))
+
+        #expect(GeminiProvider.classifyError(stdout: Data(), stderr: Data(), timedOut: true) == .network("Antigravity CLI timed out"))
+    }
+}
+
 @Suite("Derived values")
 struct DerivedValueTests {
     @Test(arguments: [(0.0, UsageLevel.normal), (0.74, .normal), (0.75, .warning), (0.9, .critical), (1.0, .critical)])

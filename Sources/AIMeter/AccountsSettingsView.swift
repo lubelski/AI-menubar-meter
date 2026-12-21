@@ -219,6 +219,8 @@ private struct AccountForm: View {
         case (.codex, .pasted):
             SecretField(title: "Access token", prompt: "eyJ…", store: store, account: account)
             CommittedTextField(title: "Account ID", prompt: "Optional", value: binding(\.chatGPTAccountID))
+        case (.gemini, _):
+            LabeledContent("Login", value: "Antigravity CLI")
         case (.anthropicAPI, _):
             SecretField(title: "Admin API key", prompt: "sk-ant-admin01-…", store: store, account: account)
         case (.openRouter, _):
@@ -249,6 +251,7 @@ private struct AccountForm: View {
         switch (account.kind, source) {
         case (.claude, .cli): "Claude Code"
         case (.codex, .cli): "Codex CLI"
+        case (.gemini, .cli): "Antigravity CLI"
         case (_, .cli): "Command-line login"
         case (_, .pasted): "Access token"
         case (_, .oauth): "Browser sign-in"
@@ -273,6 +276,8 @@ private struct AccountForm: View {
             "What Claude Code used on this Mac today, at Anthropic's list prices, worked out from the token counts in its logs. The logs don't say who paid, so usage covered by a Claude subscription counts too."
         case (.codex, .pasted):
             "A ChatGPT access token. It's stored in your Keychain. Add the account ID if you're in a Team or Enterprise workspace."
+        case (.gemini, _):
+            "Reads your Gemini model quota from the `agy` command. Run `agy login` in a terminal to sign in."
         case (.anthropicAPI, _):
             "Your whole organization's API spend today, as Anthropic reports it. The day starts at midnight UTC, because the report comes in whole UTC days. Create an Admin key in [Claude Console](https://platform.claude.com) under Settings → Admin keys."
         }

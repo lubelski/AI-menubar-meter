@@ -115,6 +115,11 @@ public struct AccountRepository {
             accounts.append(account)
         }
 
+        let hasAntigravity = fileExists(home.appending(path: ".gemini/antigravity-cli").path(percentEncoded: false))
+        if hasAntigravity {
+            accounts.append(Account(kind: .gemini))
+        }
+
         // 1.0 showed the plan's API credit as its own item. It is now a tank on the Claude
         // account, so only spend read with an Admin key needs an account of its own.
         if string(Legacy.creditSource) == "adminKey" {

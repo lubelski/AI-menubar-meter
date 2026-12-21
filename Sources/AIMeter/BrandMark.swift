@@ -11,6 +11,7 @@ enum BrandMark {
         switch brand {
         case .anthropic: drawSpark(in: rect, color: color)
         case .openAI: drawKnot(in: rect, color: color)
+        case .google: drawSparkle(in: rect, color: color)
         case .openRouter: drawFork(in: rect, color: color)
         }
     }
@@ -67,6 +68,30 @@ enum BrandMark {
         path.lineWidth = lineWidth
         color.setStroke()
         path.stroke()
+    }
+
+    /// Gemini's four-pointed sparkle: a square with four quarter-circle cutouts meeting at sharp points.
+    private static func drawSparkle(in rect: NSRect, color: NSColor) {
+        let cx = rect.midX
+        let cy = rect.midY
+        let r = min(rect.width, rect.height) / 2
+        // Quarter-circle cubic Bezier constant (1 - 0.55228 ≈ 0.448) produces the classic Gemini
+        // silhouette with enough body to balance the neighboring logos at 10 pt in the menu bar.
+        let k = r * 0.448
+        let top = NSPoint(x: cx, y: cy + r)
+        let right = NSPoint(x: cx + r, y: cy)
+        let bottom = NSPoint(x: cx, y: cy - r)
+        let left = NSPoint(x: cx - r, y: cy)
+
+        let path = NSBezierPath()
+        path.move(to: top)
+        path.curve(to: right, controlPoint1: NSPoint(x: cx, y: cy + k), controlPoint2: NSPoint(x: cx + k, y: cy))
+        path.curve(to: bottom, controlPoint1: NSPoint(x: cx + k, y: cy), controlPoint2: NSPoint(x: cx, y: cy - k))
+        path.curve(to: left, controlPoint1: NSPoint(x: cx, y: cy - k), controlPoint2: NSPoint(x: cx - k, y: cy))
+        path.curve(to: top, controlPoint1: NSPoint(x: cx - k, y: cy), controlPoint2: NSPoint(x: cx, y: cy + k))
+        path.close()
+        color.setFill()
+        path.fill()
     }
 
     /// OpenRouter's routing mark, reduced to one line that splits into two arrows
