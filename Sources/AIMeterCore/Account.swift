@@ -4,12 +4,14 @@ import Foundation
 public enum Brand: Sendable, Equatable {
     case anthropic
     case openAI
+    case google
     case openRouter
 
     public var title: String {
         switch self {
         case .anthropic: "Anthropic"
         case .openAI: "OpenAI"
+        case .google: "Google"
         case .openRouter: "OpenRouter"
         }
     }
@@ -22,6 +24,8 @@ public enum AccountKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case claude
     /// A ChatGPT subscription, as used by Codex.
     case codex
+    /// A Google AI plan, read through the Antigravity CLI.
+    case gemini
     /// An Anthropic API organization, read with an Admin key.
     case anthropicAPI
     /// Claude Code on this Mac, with spend estimated from its own logs.
@@ -35,6 +39,7 @@ public enum AccountKind: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .claude: "Claude"
         case .codex: "OpenAI"
+        case .gemini: "Gemini"
         case .anthropicAPI: "Anthropic API"
         case .claudeCodeLocal: "Claude Code (local)"
         case .openRouter: "OpenRouter"
@@ -45,15 +50,17 @@ public enum AccountKind: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .claude, .anthropicAPI, .claudeCodeLocal: .anthropic
         case .codex: .openAI
+        case .gemini: .google
         case .openRouter: .openRouter
         }
     }
 
-    /// The web page that shows the same numbers in full.
-    public var usagePage: URL {
+    /// The web page that shows the same numbers in full, if the service has one.
+    public var usagePage: URL? {
         switch self {
         case .claude: URL(string: "https://claude.ai/settings/usage")!
         case .codex: URL(string: "https://chatgpt.com/settings/usage?tab=overview")!
+        case .gemini: nil
         case .anthropicAPI, .claudeCodeLocal: URL(string: "https://platform.claude.com/cost")!
         case .openRouter: URL(string: "https://openrouter.ai/settings/credits")!
         }
@@ -63,6 +70,7 @@ public enum AccountKind: String, Codable, CaseIterable, Identifiable, Sendable {
     public var credentialSources: [CredentialSource] {
         switch self {
         case .claude, .codex: OAuthClient.for(self) == nil ? [.cli, .pasted] : [.cli, .oauth, .pasted]
+        case .gemini: [.cli]
         case .anthropicAPI, .openRouter: [.pasted]
         // Nothing to sign in to. `cli` stands for "what the command-line tool keeps on this Mac".
         case .claudeCodeLocal: [.cli]
@@ -73,7 +81,7 @@ public enum AccountKind: String, Codable, CaseIterable, Identifiable, Sendable {
     /// them before the first reading arrives, so the icon doesn't change width.
     public var expectedTanks: [Tank.Kind] {
         switch self {
-        case .claude, .codex: [.session, .weekly]
+        case .claude, .codex, .gemini: [.session, .weekly]
         case .anthropicAPI, .claudeCodeLocal: []
         // The balance and a key with a limit are tanks. A key without a limit shows a spend
         // chip, which `AccountState.slots` allows for once the first reading says so.

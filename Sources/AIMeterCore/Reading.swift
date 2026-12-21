@@ -168,6 +168,7 @@ public enum ProviderError: Error, Sendable, Equatable {
     /// Claude Code's log folder isn't on this Mac.
     case noLogs
     case claudeCode(ClaudeCodeIssue)
+    case cliNotFound(String)
     case rateLimited
     case network(String)
     case unexpectedResponse
@@ -175,7 +176,7 @@ public enum ProviderError: Error, Sendable, Equatable {
     /// Errors the user has to fix (as opposed to ones that clear up on their own).
     public var needsAttention: Bool {
         switch self {
-        case .notSignedIn, .sessionExpired, .keyRejected, .keyNotFound, .noLogs, .claudeCode: true
+        case .notSignedIn, .sessionExpired, .keyRejected, .keyNotFound, .noLogs, .claudeCode, .cliNotFound: true
         case .rateLimited, .network, .unexpectedResponse: false
         }
     }
@@ -196,6 +197,7 @@ public enum ProviderError: Error, Sendable, Equatable {
         case .claudeCode(.loginExpired): "Claude Code login expired"
         case .claudeCode(.refreshFailed): "Sign-in needs a refresh"
         case .claudeCode(.cliNotFound): "Can't find Claude Code"
+        case .cliNotFound(let name): "Can't find \(name)"
         case .rateLimited: "Rate limited"
         case .network(let detail): detail
         case .unexpectedResponse: "Unexpected response"

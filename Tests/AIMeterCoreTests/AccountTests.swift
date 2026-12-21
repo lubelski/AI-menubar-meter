@@ -126,6 +126,14 @@ struct AccountRepositoryTests {
         #expect(repository.load().map(\.kind) == [.codex])
     }
 
+    @Test func aFreshInstallDetectsAntigravityCLI() {
+        let agyDir = home.appending(path: ".gemini/antigravity-cli").path(percentEncoded: false)
+        let repository = AccountRepository(defaults: MemorySettings(), secrets: MemorySecrets(), home: home) {
+            $0 == agyDir
+        }
+        #expect(repository.load().map(\.kind) == [.gemini])
+    }
+
     @Test func aFreshInstallWithNoLoginsStartsEmpty() {
         let repository = AccountRepository(defaults: MemorySettings(), secrets: MemorySecrets(), home: home) { _ in false }
         #expect(repository.load().isEmpty)
@@ -169,7 +177,7 @@ struct AccountRepositoryTests {
     @Test func anAccountOfAnUnknownKindIsSkipped() {
         let defaults = MemorySettings()
         let json = """
-        [{"id":"\(UUID().uuidString)","kind":"gemini","name":"Gemini","isVisible":true,"credential":"cli"},
+        [{"id":"\(UUID().uuidString)","kind":"unknownProvider","name":"Future","isVisible":true,"credential":"cli"},
          {"id":"\(UUID().uuidString)","kind":"codex","name":"OpenAI","isVisible":true,"credential":"cli"}]
         """
         defaults.set(Data(json.utf8), forKey: "accounts")

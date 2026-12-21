@@ -44,7 +44,7 @@ private struct NoAccounts: View {
                 .font(.headline)
             Text(hasHiddenAccounts
                 ? "Turn on an account's tanks in Settings."
-                : "Add a Claude, OpenAI, or API spend account in Settings.")
+                : "Add a Claude, OpenAI, Gemini, or API spend account in Settings.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Button("Open Settings…") {
@@ -145,32 +145,36 @@ private struct AccountSection: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Menu {
-                if signsInWithCodexCLI {
-                    Button("Sign In Again…") { signInToCodex() }
-                        .disabled(store.waitingForCodexLogin == account.id)
-                    Divider()
-                }
-                if account.kind == .claudeCodeLocal {
-                    Button("Daily History…") {
-                        dismiss()
-                        // A menu bar app isn't frontmost, so bring it forward or the window opens behind.
-                        NSApp.activate()
-                        openWindow(id: SpendHistoryView.windowID, value: account.id)
+            if signsInWithCodexCLI || account.kind == .claudeCodeLocal || account.kind.usagePage != nil {
+                Menu {
+                    if signsInWithCodexCLI {
+                        Button("Sign In Again…") { signInToCodex() }
+                            .disabled(store.waitingForCodexLogin == account.id)
+                        Divider()
                     }
-                    Divider()
+                    if account.kind == .claudeCodeLocal {
+                        Button("Daily History…") {
+                            dismiss()
+                            // A menu bar app isn't frontmost, so bring it forward or the window opens behind.
+                            NSApp.activate()
+                            openWindow(id: SpendHistoryView.windowID, value: account.id)
+                        }
+                        Divider()
+                    }
+                    if let usagePage = account.kind.usagePage {
+                        Button("View Usage on the Web") { openURL(usagePage) }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis")
                 }
-                Button("View Usage on the Web") { openURL(account.kind.usagePage) }
-            } label: {
-                Image(systemName: "ellipsis")
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                // A borderless menu's label ignores the foreground style but follows the tint.
+                // Secondary, like the panel's other small icons.
+                .tint(.secondary)
+                .help("More for \(account.name)")
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            // A borderless menu's label ignores the foreground style but follows the tint.
-            // Secondary, like the panel's other small icons.
-            .tint(.secondary)
-            .help("More for \(account.name)")
         }
     }
 

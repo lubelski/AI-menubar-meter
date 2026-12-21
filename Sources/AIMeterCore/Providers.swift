@@ -7,6 +7,7 @@ public enum Providers {
             switch account.kind {
             case .claude: try await ClaudeProvider().fetch(account, secrets: secrets)
             case .codex: try await CodexProvider().fetch(account, secrets: secrets)
+            case .gemini: try await GeminiProvider().fetch(account, secrets: secrets)
             case .anthropicAPI: try await AnthropicCostProvider().fetch(account, secrets: secrets)
             case .claudeCodeLocal: try await ClaudeCodeLocalProvider().fetch(account)
             case .openRouter: try await OpenRouterProvider().fetch(account, secrets: secrets)
